@@ -1,3 +1,4 @@
+
 const WEBHOOK_URL =
     "https://upendra4214.app.n8n.cloud/webhook/resume-analyzer";
 
@@ -26,7 +27,7 @@ function renderList(id, items, tagClass = "") {
             tagClass ? "span" : "li"
         );
 
-        element.textContent = item;
+        element.textContent = String(item);
 
         if (tagClass) {
             element.className = `tag ${tagClass}`;
@@ -67,18 +68,43 @@ form.addEventListener("submit", async (event) => {
             })
         });
 
+        console.log("HTTP Status:", response.status);
+
+        const responseText = await response.text();
+
+        console.log("Raw Webhook Response:", responseText);
+
         if (!response.ok) {
-            throw new Error("Webhook request failed.");
+            throw new Error(
+                `Webhook HTTP error: ${response.status} - ${responseText}`
+            );
         }
 
-        const data = await response.json();
+        let data;
 
-        if (!data.success) {
-            throw new Error(data.message || "Analysis failed.");
+        try {
+            data = JSON.parse(responseText);
+        } catch {
+            throw new Error("Webhook did not return valid JSON.");
+        }
+
+        console.log("Parsed Webhook Data:", data);
+
+        // Support a nested output object if n8n returns one.
+        if (data.output && typeof data.output === "object") {
+            data = data.output;
+        }
+
+        if (data.success !== true && data.success !== "true") {
+            throw new Error(
+                data.message || data.error ||
+                "The webhook response does not contain success: true."
+            );
         }
 
         const score = Math.max(
-            0, Math.min(100, Number(data.matchScore) || 0)
+            0,
+            Math.min(100, Number(data.matchScore) || 0)
         );
 
         document.getElementById("score").textContent =
@@ -93,14 +119,16 @@ form.addEventListener("submit", async (event) => {
         renderList("improvements", data.improvements);
 
         document.getElementById("summary").textContent =
-            data.summary;
+            data.summary || "No summary available.";
 
         resultSection.hidden = false;
         statusText.textContent = "Analysis completed.";
+
     } catch (error) {
-        console.error(error);
-        statusText.textContent =
-            "Unable to analyze the resume. Check the webhook and try again.";
+        console.error("Resume Analysis Error:", error);
+
+        statusText.textContent = error.message;
+
     } finally {
         button.disabled = false;
         button.textContent = "Analyze Resume";
