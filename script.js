@@ -1,5 +1,5 @@
 const WEBHOOK_URL =
-  "PASTE_YOUR_N8N_WEBHOOK_URL_HERE";
+  "https://upendra4214.app.n8n.cloud/webhook/resume-analyzer";
 
 const form = document.getElementById("analyzerForm");
 const button = document.getElementById("analyzeBtn");
